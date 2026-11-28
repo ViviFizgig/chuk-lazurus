@@ -1,0 +1,24 @@
+AI has suggested these issues in _append.py:
+
+Potential issues in _append.py
+[High] append_skill() mutates index and writes files before injection entries are built, but a failure can leave a partially appended store. append.py:224 updates boundary/residual files incrementally. An exception during keyword expansion or saving could make window IDs and totals refer to windows that were not fully registered in the manifest/index. Consider staging new files and committing index and manifest atomically after success.
+
+[High] Append is not concurrent-safe. append.py:214 loads the entire index, modifies it, and writes it back. Two append processes can both load the same old window IDs and overwrite each other's entries/windows. A file lock or append-generation/locking mechanism is needed.
+
+[High] Window boundaries within one document are chained, while the next appended skill starts from base state. append.py:245 chains each window, which is correct within a document, but base_state does not appear to reconstruct the system prompt in reload_index() or injection replay. Verify the runtime actually supplies this residual; saving it alone is insufficient if it is not used consistently.
+
+[Medium] h[:, -1:, :] is documented as base-state residual but may include the appended window’s final token. append.py:250 If prefill_to_layer() includes normal causal processing, that position is legitimately a boundary. However, the first window should be checked against the existing build path to ensure BOS/position semantics and the final residual are identical.
+
+[Medium] num_windows, window numbering, and fact IDs can become inconsistent after a partial append or old store load. append.py:220 derives window IDs from the manifest instead of checking whether window_tokens, file boundaries, residual files, and entries agree. It also cannot detect duplicate IDs from malformed or externally modified stores.
+
+[Medium] Keyword expansion ignores the generated token through CausalLM KV state. append.py:316 sample_token() is called, but then step_uncompiled() receives the token; it does not incrementally feed the decode logits with the actual generated text consistently with the regular builder. It matches the existing implementation, but shares that implementation's potential KV/cache lifecycle issue.
+
+[Medium] Empty documents are accepted and report success. append.py:235 num_new_windows == 0, but the document still recomputes and saves the index. It should probably reject empty/whitespace-only documents explicitly.
+
+[Low] save_index() is “atomic-ish” but not atomic. append.py:158 It writes NPZ and JSON files sequentially, and the manifest last. One of several files may remain stale after a crash or cancellation.
+
+[Low] np.save() behavior may append .npy if a path unexpectedly lacks the suffix. The code correctly passes *.npy paths, so this is unlikely to be a bug, but it relies on output paths being fixed and known.
+
+[Low] SparseKeywordIndex is constructed but unused in append_skill(). append.py:248 It is populated but never used; it can be removed unless keyword matching is intended to happen from the in-memory index.
+
+[Low] Memory cleanup occurs too late if an exception is raised. append.py:404 MLX arrays and KV caches should be cleaned in a finally block, otherwise a failed append could leave memory pressure on the 16 GB machine.
