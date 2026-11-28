@@ -6,7 +6,7 @@
 
 Offline batch plans, reproducible batching, measurable efficiency — the stuff you wish every training stack shipped with.
 
-Runs on macOS; designed for Apple Silicon first (MLX backend).
+Runs on macOS; designed for Apple Silicon first (MLX backend). (One  of the two new forks merged in should add a CUDA backend)
 
 **The core idea:** The BatchPlan is the contract. Trainers enforce it; they don't invent it. Build plans offline, version them, verify them in CI/CD (fingerprints + schema validation), and replay them exactly across distributed workers that share the same plan artifact. BatchPlans are fingerprinted against the tokenizer and length cache, so you can detect drift when data or tokenization changes.
 
